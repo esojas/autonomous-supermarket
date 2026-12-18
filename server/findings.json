@@ -1,0 +1,249 @@
+{
+  "run_id": "RUN-20261217140203-S1234",
+  "findings": [
+    {
+      "title": "Almost all write-offs come from one product: the one-day sushi pack",
+      "kind": "problem",
+      "observation": "Expiry write-offs were small overall (about 1% of revenue) but very concentrated. Sushi Pack 8pc accounts for roughly three-quarters of the write-off value, even though it also ran out of stock on some days.",
+      "evidence": [
+        {
+          "text": "Total write-offs were about 1% of sales revenue.",
+          "link": "#/business",
+          "verify": {
+            "source": "business",
+            "path": "store.writeoff_cents",
+            "per": "store.revenue_cents",
+            "equals": 1
+          }
+        },
+        {
+          "text": "Sushi Pack 8pc lost 872 units to expiry.",
+          "link": "#/product/RTE03",
+          "verify": {
+            "source": "operations",
+            "path": "products[product_id=RTE03].expired_units",
+            "equals": 872
+          }
+        },
+        {
+          "text": "That is 73% of all write-off value.",
+          "link": "#/operations",
+          "verify": {
+            "source": "operations",
+            "path": "products[product_id=RTE03].writeoff_cents",
+            "per": "totals.writeoff_cents",
+            "equals": 73
+          }
+        },
+        {
+          "text": "Sushi also missed 71 sales through stockouts.",
+          "link": "#/product/RTE03",
+          "verify": {
+            "source": "operations",
+            "path": "products[product_id=RTE03].lost_units",
+            "equals": 71
+          }
+        },
+        {
+          "text": "In the comparison run ‘lean’ (no 20% safety margin on short-life lines), sushi expiry falls to 452 units.",
+          "link": "#/runs",
+          "verify": {
+            "source": "operations@lean",
+            "path": "products[product_id=RTE03].expired_units",
+            "equals": 452
+          }
+        },
+        {
+          "text": "In the same ‘lean’ run, sushi missed sales rise to 176 units.",
+          "link": "#/runs",
+          "verify": {
+            "source": "operations@lean",
+            "path": "products[product_id=RTE03].lost_units",
+            "equals": 176
+          }
+        }
+      ],
+      "diagnosis": "Sushi has a one-day shelf life, so every unit left at closing is written off the next morning and is worth nothing. The Store Brain orders forecast demand plus a 20% safety margin on short-life lines, so on a typical day it deliberately plans about a fifth more sushi than it expects to sell. Daily demand is uneven (weekday, weather, events), so the surplus is regularly left over.",
+      "implication": "The loss is real but modest in absolute terms and sits in a single line, so the fix can be targeted instead of changing the whole range. The ‘lean’ run shows that sushi on its own would save about A$1,911 of write-offs (420 fewer units at A$4.55 cost) for about A$362 of extra missed margin (105 more missed units at A$3.45), a net gain of roughly A$1,550 over 60 days.",
+      "recommendation": "Make the ordering logic support a safety margin per product, order sushi at forecast (factor 1.0) and keep 1.2 on the other short-life lines. Pilot it for a few weeks and judge it by write-offs plus missed margin. Trial an end-of-day markdown on unsold sushi as a second lever.",
+      "limitation": "Based on one seed and on assumed sushi demand. The sushi-only saving is calculated from two runs with identical customers; it has not been simulated as its own run. Markdowns are not modelled, so the effect of discounting is unknown."
+    },
+    {
+      "title": "Ready-to-eat lines are the main revenue leak, and cutting safety stock made the total worse",
+      "kind": "trade-off",
+      "observation": "Nearly all missed sales are ready-to-eat lines (sandwiches, wraps, bowls, pies, sushi). Waste and stockouts pull against each other: when the comparison run cut safety stock on all short-life lines, write-offs halved but missed margin tripled, and the combined cost rose by about a fifth.",
+      "evidence": [
+        {
+          "text": "Ready-to-Eat accounts for around 90% of lost-sales revenue.",
+          "link": "#/operations",
+          "verify": {
+            "source": "operations",
+            "path": "categories[category=Ready-to-Eat].lost_revenue_cents",
+            "per": "totals.lost_revenue_cents",
+            "between": [
+              88,
+              100
+            ]
+          }
+        },
+        {
+          "text": "Chicken Sandwich alone missed 137 units.",
+          "link": "#/product/RTE01",
+          "verify": {
+            "source": "operations",
+            "path": "products[product_id=RTE01].lost_units",
+            "equals": 137
+          }
+        },
+        {
+          "text": "Submitted Run: write-offs were A$5,429.45.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=brain].headline.writeoff_cents",
+            "equals": 542945
+          }
+        },
+        {
+          "text": "Submitted Run: missed margin was A$2,117.47.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=brain].headline.lost_margin_cents",
+            "equals": 211747
+          }
+        },
+        {
+          "text": "‘Lean’ run: write-offs were A$2,707.51.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=lean].headline.writeoff_cents",
+            "equals": 270751
+          }
+        },
+        {
+          "text": "‘Lean’ run: missed margin was A$6,495.01.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=lean].headline.lost_margin_cents",
+            "equals": 649501
+          }
+        }
+      ],
+      "diagnosis": "Two things are going on. First, there is one delivery a day, arriving the next morning, so a lunch line that runs out at midday stays empty until tomorrow whatever the ordering rules say. Second, the Store Brain forecasts from units sold, and units sold understate demand on days a product runs out, because the customers who found an empty shelf are not in the data. That keeps the forecast low and causes more stockouts. The 20% safety margin was quietly compensating for that bias, and removing it let the bias bite.",
+      "implication": "Availability on lunch lines is where the store loses the most margin, and stock rules alone cannot close the gap. Waste and stockouts must be judged together: write-offs plus missed margin was about A$7,547 for the Submitted Run and A$9,203 for the lean run.",
+      "recommendation": "In a pilot, add a second, late-morning top-up for the lunch lines and record the time and product of every empty-shelf event so the Store Brain can forecast true demand. Judge every change by write-offs plus missed margin, never by either number alone.",
+      "limitation": "In the model a stockout costs only the margin on that sale: there is no substitution and no loss of repeat visits. The real cost of an empty shelf is probably higher, which strengthens the case for holding more stock. Results come from one seed."
+    },
+    {
+      "title": "The Store Brain clearly beats a simple top-up rule, and cash is not the constraint",
+      "kind": "result",
+      "observation": "With identical customers, the Store Brain earned more revenue than a simple top-up rule while cutting write-offs and missed sales by roughly 70%. The A$15,000 operating cash was never a limit; shelf life, delivery timing and stock held are.",
+      "evidence": [
+        {
+          "text": "Revenue was A$546,077.30 with the Store Brain.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=brain].headline.revenue_cents",
+            "equals": 54607730
+          }
+        },
+        {
+          "text": "Revenue was A$533,892.60 with the baseline rule.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=baseline].headline.revenue_cents",
+            "equals": 53389260
+          }
+        },
+        {
+          "text": "Baseline write-offs were A$18,301.66, against A$5,429.45 for the Store Brain (see Finding 2).",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=baseline].headline.writeoff_cents",
+            "equals": 1830166
+          }
+        },
+        {
+          "text": "Baseline lost-sales revenue was A$17,015.40.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=baseline].headline.lost_revenue_cents",
+            "equals": 1701540
+          }
+        },
+        {
+          "text": "Store Brain lost-sales revenue was A$4,830.70.",
+          "link": "#/operations",
+          "verify": {
+            "source": "operations",
+            "path": "totals.lost_revenue_cents",
+            "equals": 483070
+          }
+        },
+        {
+          "text": "No replenishment order was constrained by cash.",
+          "link": "#/operations",
+          "verify": {
+            "source": "operations",
+            "path": "replenishment.cash_constrained_orders",
+            "equals": 0
+          }
+        },
+        {
+          "text": "The lowest cash balance in the whole run was the opening A$15,000.",
+          "link": "#/operations",
+          "verify": {
+            "source": "operations",
+            "path": "replenishment.lowest_cash_cents",
+            "equals": 1500000
+          }
+        },
+        {
+          "text": "The Store Brain held 4,713 units at the end of Day 60.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=brain].headline.closing_units",
+            "equals": 4713
+          }
+        },
+        {
+          "text": "The baseline held only 1,739 units at the end.",
+          "link": "#/runs",
+          "verify": {
+            "source": "runs",
+            "path": "runs[label=baseline].headline.closing_units",
+            "equals": 1739
+          }
+        },
+        {
+          "text": "Compact Umbrella was flagged as slow-moving on 19 days.",
+          "link": "#/product/PER07",
+          "verify": {
+            "source": "operations",
+            "path": "slow_movers[product_id=PER07].days_flagged",
+            "equals": 19
+          }
+        }
+      ],
+      "diagnosis": "The Store Brain sizes orders from observed sales, ignores units that will expire tomorrow, and gives each product class its own cover, where the baseline tops everything up the same way. Cash never bites because each day’s takings are banked before the evening order is placed, so the float is never drawn below its opening level. The price of the better service is stock held: about 2.7 times as many units at close, and some low-velocity lines, such as rain-driven umbrellas, sit on the shelf for weeks.",
+      "implication": "Funding is not what limits this store. The model’s closing cash is not profit and not a forecast, because rent, wages and other overheads are outside the model boundary.",
+      "recommendation": "Take the rule-based Store Brain forward as the starting logic for a pilot, and use the pilot’s real sales to calibrate demand before trusting any dollar figure. Review opening depth on persistently slow lines such as umbrellas before stock is bought.",
+      "limitation": "Demand, shopping missions and weather effects are assumed, not measured, and overheads are excluded, so absolute dollar results are indicative only. The comparison uses one seed with identical customers in both runs."
+    }
+  ],
+  "model_limitations": [
+    "Customer demand is assumed and not calibrated to real data; real operating data is required for validation.",
+    "Rent, staff, utilities, insurance and hardware are outside the model boundary, so closing cash overstates a real store.",
+    "No substitution, price response, markdowns or loss of repeat custom are modelled.",
+    "Supplier cost is constant, with no minimum order quantities or delivery fees, and the Store Brain reorders most lines nearly every day.",
+    "Results come from a single seed (1234); other seeds give different totals."
+  ]
+}
